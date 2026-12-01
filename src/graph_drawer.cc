@@ -967,16 +967,19 @@ namespace blop
         }
         if(g->ymin()!=unset) 
         { 
-            if(!yaxis->logscale() || g->ymin()>0) yaxis->extend_range(g->ymin()); 
+            if(!yaxis->logscale() || g->ymin()>0) yaxis->extend_range(g->ymin());
         }
         if(g->ymax()!=unset) 
         { 
-            if(!yaxis->logscale() || g->ymax()>0) yaxis->extend_range(g->ymax()); 
+            if(!yaxis->logscale() || g->ymax()>0) yaxis->extend_range(g->ymax());
         }
 
 	// if all ranges are defined, then simply return at this point
 	if(g->xmin()!=unset && g->xmax()!=unset &&
-	   g->ymin()!=unset && g->ymax()!=unset) return;
+	   g->ymin()!=unset && g->ymax()!=unset)
+        {
+            return;
+        }
 
 	double xmin=unset;
 	double xmax=unset;
@@ -1016,8 +1019,56 @@ namespace blop
 	    if( g->ymax()!=unset && yorig>g->ymax()) continue;
 	    if(ymin == unset || yorig < ymin) ymin = yorig;
 	    if(ymax == unset || yorig > ymax) ymax = yorig;
-
 	}
+
+        // It seems there were no points to set the ranges
+        if(ymin==unset && ymax==unset) 
+        {
+            if(yaxis->logscale())
+            {
+                ymin = 0.1;
+                ymax = 10;
+            }
+            else
+            {
+                ymin = 0;
+                ymax = 2;
+            }
+        }
+        else if(ymin==unset)
+        {
+            if(yaxis->logscale()) ymin = 0.9*ymax;
+            else ymin = ymax-1;
+        }
+        else if(ymax==unset)
+        {
+            if(yaxis->logscale()) ymax = 1.1*ymin;
+            else ymax = ymin+1;
+        }
+
+        if(xmin==unset && xmax==unset) 
+        {
+            if(xaxis->logscale())
+            {
+                xmin = 0.1;
+                xmax = 10;
+            }
+            else
+            {
+                xmin = 0;
+                xmax = 2;
+            }
+        }
+        else if(xmin==unset)
+        {
+            if(xaxis->logscale()) xmin = 0.9*xmax;
+            else xmin = xmax-1;
+        }
+        else if(xmax==unset)
+        {
+            if(xaxis->logscale()) xmax = 1.1*xmin;
+            else xmax = xmin+1;
+        }
 
 	if (g->xmin()==unset && xmin!=unset) xaxis->extend_range(xmin);
 	if (g->xmax()==unset && xmax!=unset) xaxis->extend_range(xmax);
@@ -1122,6 +1173,8 @@ namespace blop
         if(global::debug) cerr<<"[blop] [draw_lines_raw] starts"<<endl;
 
 	const int n = ::min(x.size(),y.size());
+        // Skip too short polygons
+        if(n<=1) return;
 
 	vector<terminal::coord> c;
 
@@ -1151,14 +1204,15 @@ namespace blop
                             c.clear();
                         }
                     }
-		    continue;
 		}
-		c.push_back(terminal::coord(terminal::id(x[i],1),terminal::id(y[i],2)));
+		else c.push_back(terminal::coord(terminal::id(x[i],1),terminal::id(y[i],2)));
 	    }
-	    if(fill) term->fill_polygon(c);
-	    else term->draw_lines(c);
+            if(c.size()>1)
+            {
+                if(fill) term->fill_polygon(c);
+                else term->draw_lines(c);
+            }
 	    term->noclip();
-            if(global::debug) cerr<<"[blop] [draw_lines_raw] starts"<<endl;
 	    return;
 	}
 
@@ -1663,9 +1717,15 @@ namespace blop
 	if(g->xmax() != unset && g->xmax() < xmax) xmax = g->xmax();
 
 	double ymin = yaxis->min();
-	if(g->ymin() != unset && g->ymin() > ymin) ymin = g->ymin();
+	if(g->ymin() != unset && g->ymin() > ymin)
+        {
+            ymin = g->ymin();
+        }
 	double ymax = yaxis->max();
-	if(g->ymax() != unset && g->ymax() < ymax) ymax = g->ymax();
+	if(g->ymax() != unset && g->ymax() < ymax)
+        {
+            ymax = g->ymax();
+        }
 
 	term->set_color(g->pointcolor());
 	term->set_linewidth(g->linewidth().termspecific_id());
@@ -1675,15 +1735,16 @@ namespace blop
         xx.reserve(g->size());
         yy.reserve(g->size());
         var xorig_prev, yorig_prev;
+
 	for(plottable::size_type i=0; i<g->size(); ++i)
 	{
 	    const var xorig = getx.eval(*(g->get(i)));
 	    const var yorig = gety.eval(*(g->get(i)));
 	    double x,y;
             
-	    if(ignore::it(xorig) || (xaxis->logscale() && !(xorig.dbl()>0.0))) x=unset;
+	    if(ignore::it(xorig) || (xaxis->logscale() && xorig.dbl()<=0.0)) x=unset;
 	    else x = xaxis->map_point(xorig.dbl());
-	    if(ignore::it(yorig) || (yaxis->logscale() && !(yorig.dbl()>0.0))) y=unset;
+	    if(ignore::it(yorig) || (yaxis->logscale() && yorig.dbl()<=0.0)) y=unset;
 	    else y = yaxis->map_point(yorig.dbl());
 
             // If it is not the very first point, check if there was an axis-cut between the previous and the current point
@@ -1728,6 +1789,8 @@ namespace blop
 		term->reset_transformation();
 	    }
 	}
+
+
 //	term->reset_transformation();
 	draw_lines_raw(xx, yy,
 		       xaxis->map_point(xmin), xaxis->map_point(xmax),

@@ -1250,6 +1250,7 @@ namespace blop
 
     void blopeps::draw_lines_base(const std::vector<blop::terminal::coord> &c)
     {
+        if(c.empty()) return;
 	file_tmp_<<"N"<<endl;
 	bool closepath = false;
 	int n = (int)c.size();

@@ -5,6 +5,7 @@
 #include "exc.hh"
 #include "warning.h"
 #include <algorithm>
+#include "logger.h"
 
 namespace blop
 {
@@ -966,8 +967,26 @@ namespace blop
 	    if(id_ == x2) warning::print("Zero x2-range","axis::calculate_tics()");
 	    if(id_ == y1) warning::print("Zero y1-range","axis::calculate_tics()");
 	    if(id_ == y2) warning::print("Zero y2-range","axis::calculate_tics()");
-	    if(!min_fixed_) min_ -= 1;
-	    if(!max_fixed_) max_ += 1;
+	    if(!min_fixed_)
+            {
+                if(!logscale_) min_ -= 1;
+                else
+                {
+                    const double v = std::min(min_,max_);
+                    if(v<=0 || v==unset) min_ = 0.1;
+                    else min_ = 0.9*v;
+                } 
+            }
+	    if(!max_fixed_)
+            {
+                if(!logscale_) max_ += 1;
+                else
+                {
+                    const double v = std::max(min_,max_);
+                    if(v<=0 || v==unset) max_ = 10;
+                    else max_ = 1.1*v;
+                }
+            }
 	}
 
 
